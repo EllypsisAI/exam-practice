@@ -80,7 +80,7 @@ textarea:focus, select:focus { outline: 2px solid var(--accent-soft); border-col
 .eyebrow { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 8px; }
 .qhead { margin-bottom: 24px; }
 .qhead h1 { font-size: 1.5rem; }
-.data { margin: 6px 0 2px; }
+.data { margin: 6px 0 2px; overflow-wrap: anywhere; }
 .stage { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin-bottom: 14px; }
 .stage h2 { display: flex; align-items: center; gap: 10px; }
 .stage h2 span { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 0.85rem; }
