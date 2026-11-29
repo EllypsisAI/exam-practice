@@ -95,6 +95,35 @@ def main():
             q2['kind'] = None; q2['checkable'] = False
         questions.append(q2)
 
+    # "Why": step-by-step reasoning + the likely mistake, written per question from the code solution
+    why = {}
+    for p in (RUNS / 'why').glob('*.json'):
+        if p.name.endswith('.ids.json'): continue
+        why.update(json.load(open(p, encoding='utf-8')))
+    for q in questions:
+        if q['id'] in why:
+            q['steps'] = why[q['id']].get('steps', [])
+            q['pitfall'] = why[q['id']].get('pitfall', '')
+
+    # "Reproduce it": a twin = another checkable question that tests the same skills.
+    # Prefer the same data file and the same prerequisites, then the nearest id.
+    def twin_for(q):
+        key = sorted(q['topics'])
+        pools = [
+            [x for x in questions if x['fileId'] == q['fileId'] and sorted(x['topics']) == key and x['prerequisiteIds'] == q['prerequisiteIds']],
+            [x for x in questions if x['fileId'] == q['fileId'] and sorted(x['topics']) == key],
+            [x for x in questions if x['subject'] == q['subject'] and sorted(x['topics']) == key],
+            [x for x in questions if x['fileId'] == q['fileId'] and x['topics'][:1] == q['topics'][:1]],
+        ]
+        num = lambda x: int(x['id'][1:])
+        for pool in pools:
+            pool = [x for x in pool if x['id'] != q['id'] and x.get('checkable') and x['prompt'] != q['prompt']]
+            if pool:
+                return min(pool, key=lambda x: (num(x) < num(q), abs(num(x) - num(q))))['id']
+        return None
+    for q in questions:
+        q['twin'] = twin_for(q)
+
     skills = {k: dict(zip(('label', 'chunk', 'excel', 'sql'), v)) for k, v in SKILLS.items()}
     json.dump({'files': files, 'questions': questions, 'exams': m['exams'], 'skills': skills},
               open(OUT / 'bank.json', 'w', encoding='utf-8'), ensure_ascii=False)
@@ -105,6 +134,8 @@ def main():
             q['answer'] = reg_answers[q['id']]['paragraphs']
     json.dump(reg, open(OUT / 'regression.json', 'w', encoding='utf-8'), ensure_ascii=False)
 
+    print('twins found:', sum(1 for q in questions if q['twin']), '/', len(questions),
+          '| why written:', sum(1 for q in questions if q.get('steps')))
     missing = [t for q in m['questions'] for t in q['topics'] if t not in SKILLS]
     print(f"{len(questions)} questions, {n_check} checkable by code; {len(reg['examples'])} regression cases;"
           f" skills without a chunk: {sorted(set(missing)) or 'none'}")
